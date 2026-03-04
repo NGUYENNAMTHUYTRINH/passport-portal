@@ -1,0 +1,901 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Control Panel - Passport Portal{% endblock %}
+
+{% block extra_head %}
+<style>
+    .admin-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 2rem 0;
+        margin-bottom: 2rem;
+    }
+    
+    .card-stat {
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s, box-shadow 0.3s;
+    }
+    
+    .card-stat:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 12px rgba(0, 0, 0, 0.15);
+    }
+    
+    .stat-value {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: #667eea;
+    }
+    
+    .stat-label {
+        color: #6b7280;
+        font-size: 0.95rem;
+    }
+    
+    .tab-content {
+        background: white;
+        padding: 2rem;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    
+    .table-responsive {
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    
+    .table {
+        margin: 0;
+    }
+    
+    .table thead {
+        background-color: #f3f4f6;
+        font-weight: 600;
+        color: #374151;
+    }
+    
+    .btn-delete {
+        padding: 0.35rem 0.75rem;
+        font-size: 0.85rem;
+    }
+    
+    .logout-btn {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+    }
+    
+    .alert-hidden {
+        display: none;
+    }
+    
+    .loading-spinner {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 3px solid rgba(102, 126, 234, 0.3);
+        border-radius: 50%;
+        border-top-color: #667eea;
+        animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    
+    #addApplicationForm {
+        display: block !important;
+    }
+    
+    .card.mb-4 {
+        display: block !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Admin Header -->
+    <div class="admin-header">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h1 class="mb-0">
+                        <i class="bi bi-shield-exclamation me-2"></i>Admin Control Panel
+                    </h1>
+                    <p class="mb-0 text-white text-opacity-75">Manage all system resources</p>
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-light btn-sm logout-btn" onclick="logoutAdmin()">
+                        <i class="bi bi-box-arrow-right me-1"></i>Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-fluid">
+        <!-- Alert Messages -->
+        <div id="alertMessage" class="alert alert-hidden alert-dismissible fade show" role="alert">
+            <span id="alertText"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Statistics Dashboard -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card card-stat">
+                    <div class="card-body text-center">
+                        <div class="stat-value" id="statUsers">-</div>
+                        <div class="stat-label">Total Users</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat">
+                    <div class="card-body text-center">
+                        <div class="stat-value" id="statResidents">-</div>
+                        <div class="stat-label">Total Residents</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat">
+                    <div class="card-body text-center">
+                        <div class="stat-value" id="statApplications">-</div>
+                        <div class="stat-label">Total Applications</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat">
+                    <div class="card-body text-center">
+                        <div class="stat-value" id="statAuditLogs">-</div>
+                        <div class="stat-label">Recent Logs</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <ul class="nav nav-tabs mb-4" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#usersTab">
+                    <i class="bi bi-people me-2"></i>Users
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#residentsTab">
+                    <i class="bi bi-person-check me-2"></i>Residents
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#applicationsTab">
+                    <i class="bi bi-file-earmark-text me-2"></i>Applications
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#auditTab">
+                    <i class="bi bi-clock-history me-2"></i>Audit Logs
+                </button>
+            </li>
+        </ul>
+
+        <!-- Tab Content -->
+        <div class="tab-content">
+            <!-- Users Tab -->
+            <div class="tab-pane fade show active" id="usersTab">
+                <h4 class="mb-4">System Users</h4>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>User ID</th>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersList">
+                            <tr>
+                                <td colspan="5" class="text-center">
+                                    <div class="loading-spinner"></div> Loading users...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Residents Tab -->
+            <div class="tab-pane fade" id="residentsTab">
+                <h4 class="mb-4">Resident Database</h4>
+                
+                <!-- Add Resident Form -->
+                <div class="card mb-4" style="border: 2px solid #667eea;">
+                    <div class="card-header" style="background-color: #f0f4ff; border-bottom: none;">
+                        <h5 class="mb-0">
+                            <i class="bi bi-plus-circle text-success"></i> Add New Resident
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="addResidentForm" onsubmit="handleAddResident(event)">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="residentIdNumber" class="form-label">ID Number *</label>
+                                    <input type="text" class="form-control" id="residentIdNumber" 
+                                           name="id_number" required placeholder="12-digit ID">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="residentFullName" class="form-label">Full Name *</label>
+                                    <input type="text" class="form-control" id="residentFullName" 
+                                           name="full_name" required placeholder="Full name">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="residentGender" class="form-label">Gender *</label>
+                                    <select class="form-control" id="residentGender" name="gender" required>
+                                        <option value="">Select gender</option>
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="residentBirthDate" class="form-label">Birth Date</label>
+                                    <input type="date" class="form-control" id="residentBirthDate" 
+                                           name="birth_date" placeholder="YYYY-MM-DD">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="residentAddress" class="form-label">Address *</label>
+                                <textarea class="form-control" id="residentAddress" name="address" 
+                                          rows="2" required placeholder="Full address"></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-plus-circle me-2"></i>Add Resident
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                
+                <h5 class="mb-3">Residents List</h5>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>ID Number</th>
+                                <th>Full Name</th>
+                                <th>Address</th>
+                                <th>Gender</th>
+                                <th>Birth Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="residentsList">
+                            <tr>
+                                <td colspan="5" class="text-center">
+                                    <div class="loading-spinner"></div> Loading residents...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Applications Tab -->
+            <div class="tab-pane fade" id="applicationsTab">
+                <h4 class="mb-4">Passport Applications</h4>
+                
+                <!-- Add Application Form -->
+                <div class="card mb-4" style="background: #f8f9fa; border-left: 4px solid #667eea; display: block !important;">
+                    <div class="card-body" style="display: block !important;">
+                        <h5 class="card-title mb-3">
+                            <i class="bi bi-plus-circle"></i> Add New Application
+                        </h5>
+                        <form id="addApplicationForm" onsubmit="handleAddApplication(event)">
+                            <div class="row mb-3">
+                                <div class="col-md-12">
+                                    <label class="form-label">Resident Search (Optional - can manually enter)</label>
+                                    <div class="position-relative">
+                                        <input 
+                                            type="text" 
+                                            id="residentSearch" 
+                                            class="form-control" 
+                                            placeholder="Search by name or ID to auto-fill..."
+                                            autocomplete="off"
+                                        />
+                                        <div id="searchResults" class="position-absolute w-100" style="top: 100%; background: white; border: 1px solid #ddd; border-top: none; max-height: 250px; overflow-y: auto; display: none; z-index: 1000;">
+                                        </div>
+                                    </div>
+                                    <small class="text-muted">Start typing resident name or ID to search, or manually enter information below</small>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">ID Number *</label>
+                                    <input type="text" id="appIdNumber" class="form-control" required placeholder="12-digit ID number" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Full Name *</label>
+                                    <input type="text" id="appFullName" class="form-control" required placeholder="Full name" />
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Gender</label>
+                                    <select id="appGender" class="form-control">
+                                        <option value="">Select gender</option>
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Address</label>
+                                    <input type="text" id="appAddress" class="form-control" placeholder="Full address" />
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-plus-lg"></i> Add Application
+                                </button>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="resetApplicationForm()">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>App ID</th>
+                                <th>Resident</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="applicationsList">
+                            <tr>
+                                <td colspan="5" class="text-center">
+                                    <div class="loading-spinner"></div> Loading applications...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Audit Logs Tab -->
+            <div class="tab-pane fade" id="auditTab">
+                <h4 class="mb-4">Audit Logs (Last 100)</h4>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>User ID</th>
+                                <th>Action</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditLogsList">
+                            <tr>
+                                <td colspan="4" class="text-center">
+                                    <div class="loading-spinner"></div> Loading audit logs...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Login Modal (shown on first load) -->
+<div class="modal" id="adminLoginModal" tabindex="-1" style="display: none;">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h5 class="modal-title">Admin Authentication</h5>
+            </div>
+            <div class="modal-body">
+                <form id="adminLoginForm" onsubmit="handleAdminLogin(event)">
+                    <div class="mb-3">
+                        <label for="adminUsername" class="form-label">Username</label>
+                        <input type="text" class="form-control form-control-lg" id="adminUsername" 
+                               name="username" required placeholder="Enter admin username">
+                    </div>
+                    <div class="mb-4">
+                        <label for="adminPassword" class="form-label">Password</label>
+                        <input type="password" class="form-control form-control-lg" id="adminPassword" 
+                               name="password" required placeholder="Enter admin password">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                        Authenticate
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/api.js') }}"></script>
+<script>
+    let adminToken = localStorage.getItem('adminToken');
+    
+    // Check if admin is logged in on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        if (!adminToken) {
+            showAdminLoginModal();
+        } else {
+            loadDashboard();
+        }
+    });
+    
+    function showAdminLoginModal() {
+        const modal = document.getElementById('adminLoginModal');
+        modal.style.display = 'block';
+        modal.classList.add('show');
+        document.body.classList.add('modal-open');
+        const backdrop = document.createElement('div');
+        backdrop.className = 'modal-backdrop fade show';
+        document.body.appendChild(backdrop);
+    }
+    
+    function hideAdminLoginModal() {
+        const modal = document.getElementById('adminLoginModal');
+        modal.style.display = 'none';
+        modal.classList.remove('show');
+        document.body.classList.remove('modal-open');
+        const backdrop = document.querySelector('.modal-backdrop');
+        if (backdrop) backdrop.remove();
+    }
+    
+    async function handleAdminLogin(event) {
+        event.preventDefault();
+        
+        const username = document.getElementById('adminUsername').value;
+        const password = document.getElementById('adminPassword').value;
+        
+        try {
+            const response = await fetch('/api/admin/authenticate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                adminToken = data.token;
+                localStorage.setItem('adminToken', adminToken);
+                hideAdminLoginModal();
+                loadDashboard();
+                showAlert('Admin authenticated successfully!', 'success');
+            } else {
+                showAlert('Invalid admin credentials', 'danger');
+            }
+        } catch (error) {
+            showAlert('Authentication failed: ' + error.message, 'danger');
+        }
+    }
+    
+    async function loadDashboard() {
+        loadStats();
+        loadUsers();
+        loadResidents();
+        loadApplications();
+        loadAuditLogs();
+        initApplicationForm();
+    }
+    
+    function initApplicationForm() {
+        const residentSearchInput = document.getElementById('residentSearch');
+        if (residentSearchInput && !residentSearchInput.hasListener) {
+            residentSearchInput.addEventListener('input', searchResidents);
+            residentSearchInput.hasListener = true;
+        }
+    }
+    
+    async function loadStats() {
+        try {
+            const response = await fetch('/api/admin/stats', {
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                document.getElementById('statUsers').textContent = data.users;
+                document.getElementById('statResidents').textContent = data.residents;
+                document.getElementById('statApplications').textContent = data.applications;
+            }
+        } catch (error) {
+            console.error('Error loading stats:', error);
+        }
+    }
+    
+    async function loadUsers() {
+        try {
+            const response = await fetch('/api/admin/users', {
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                const tbody = document.getElementById('usersList');
+                tbody.innerHTML = '';
+                
+                if (data.users.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No users found</td></tr>';
+                    return;
+                }
+                
+                data.users.forEach(user => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>#${user.user_id}</strong></td>
+                        <td>${user.username}</td>
+                        <td><span class="badge bg-info">${user.role}</span></td>
+                        <td>${user.created_at || 'N/A'}</td>
+                        <td>
+                            <span class="text-muted small">
+                                <i class="bi bi-lock"></i> Read-only
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+        } catch (error) {
+            console.error('Error loading users:', error);
+        }
+    }
+    
+    async function loadResidents() {
+        try {
+            const response = await fetch('/api/admin/residents', {
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                const tbody = document.getElementById('residentsList');
+                tbody.innerHTML = '';
+                
+                if (data.residents.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No residents found</td></tr>';
+                    return;
+                }
+                
+                document.getElementById('statResidents').textContent = data.total;
+                
+                data.residents.forEach(resident => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${resident.id_number}</strong></td>
+                        <td>${resident.full_name}</td>
+                        <td>${resident.address}</td>
+                        <td><span class="badge bg-secondary">${resident.gender}</span></td>
+                        <td>${resident.birth_date || 'N/A'}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+        } catch (error) {
+            console.error('Error loading residents:', error);
+        }
+    }
+    
+    async function loadApplications() {
+        try {
+            const response = await fetch('/api/admin/applications', {
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                const tbody = document.getElementById('applicationsList');
+                tbody.innerHTML = '';
+                
+                if (data.applications.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No applications found</td></tr>';
+                    return;
+                }
+                
+                document.getElementById('statApplications').textContent = data.total;
+                
+                data.applications.forEach(app => {
+                    const row = document.createElement('tr');
+                    const statusBadge = app.status === 'APPROVED' ? 'success' : 
+                                       app.status === 'REJECTED' ? 'danger' : 'warning';
+                    row.innerHTML = `
+                        <td><strong>#${app.application_id}</strong></td>
+                        <td>${app.resident_name}</td>
+                        <td><span class="badge bg-${statusBadge}">${app.status}</span></td>
+                        <td>${app.created_at || 'N/A'}</td>
+                        <td>
+                            <span class="text-muted small">
+                                <i class="bi bi-lock"></i> Read-only
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+        } catch (error) {
+            console.error('Error loading applications:', error);
+        }
+    }
+    
+    async function loadAuditLogs() {
+        try {
+            const response = await fetch('/api/admin/audit-logs?limit=100', {
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                const tbody = document.getElementById('auditLogsList');
+                tbody.innerHTML = '';
+                
+                document.getElementById('statAuditLogs').textContent = data.total;
+                
+                if (data.logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No audit logs found</td></tr>';
+                    return;
+                }
+                
+                data.logs.forEach(log => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><small>${log.timestamp}</small></td>
+                        <td><small>#${log.user_id}</small></td>
+                        <td><strong>${log.action}</strong></td>
+                        <td><small>${log.details || '-'}</small></td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+        } catch (error) {
+            console.error('Error loading audit logs:', error);
+        }
+    }
+    
+    async function deleteUser(userId, username) {
+        if (!confirm(`Delete user "${username}"? This action cannot be undone.`)) return;
+        
+        try {
+            const response = await fetch(`/api/admin/users/${userId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                showAlert(`User "${username}" deleted successfully`, 'success');
+                loadUsers();
+            } else {
+                showAlert('Failed to delete user', 'danger');
+            }
+        } catch (error) {
+            showAlert('Delete failed: ' + error.message, 'danger');
+        }
+    }
+    
+    async function deleteResident(idNumber, fullName) {
+        if (!confirm(`Delete resident "${fullName}"? This action cannot be undone.`)) return;
+        
+        try {
+            const response = await fetch(`/api/admin/residents/${idNumber}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                showAlert(`Resident "${fullName}" deleted successfully`, 'success');
+                loadResidents();
+            } else {
+                showAlert('Failed to delete resident', 'danger');
+            }
+        } catch (error) {
+            showAlert('Delete failed: ' + error.message, 'danger');
+        }
+    }
+    
+    async function handleAddResident(event) {
+        event.preventDefault();
+        
+        const formData = {
+            id_number: document.getElementById('residentIdNumber').value,
+            full_name: document.getElementById('residentFullName').value,
+            gender: document.getElementById('residentGender').value,
+            address: document.getElementById('residentAddress').value,
+            birth_date: document.getElementById('residentBirthDate').value || null
+        };
+        
+        try {
+            const response = await fetch('/api/admin/residents', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${adminToken}`
+                },
+                body: JSON.stringify(formData)
+            });
+            
+            if (response.ok) {
+                showAlert('Resident added successfully!', 'success');
+                document.getElementById('addResidentForm').reset();
+                loadResidents();
+            } else {
+                const error = await response.json();
+                showAlert('Failed to add resident: ' + error.error, 'danger');
+            }
+        } catch (error) {
+            showAlert('Add resident failed: ' + error.message, 'danger');
+        }
+    }
+    
+    // Initialize application form (moved to before loadDashboard)
+    async function searchResidents(event) {
+        const searchTerm = event.target.value.trim();
+        const resultsContainer = document.getElementById('searchResults');
+        
+        if (searchTerm.length < 2) {
+            resultsContainer.style.display = 'none';
+            return;
+        }
+        
+        try {
+            const response = await fetch(`/api/admin/residents/search?q=${encodeURIComponent(searchTerm)}`, {
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                displaySearchResults(data.residents, resultsContainer);
+            }
+        } catch (error) {
+            console.error('Search error:', error);
+        }
+    }
+    
+    function displaySearchResults(residents, container) {
+        container.innerHTML = '';
+        
+        if (residents.length === 0) {
+            container.innerHTML = '<div style="padding: 10px; text-align: center; color: #999;">No residents found</div>';
+            container.style.display = 'block';
+            return;
+        }
+        
+        residents.forEach(resident => {
+            const item = document.createElement('div');
+            item.style.cssText = 'padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; hover: background-color: #f0f0f0;';
+            item.innerHTML = `
+                <strong>${resident.full_name}</strong><br>
+                <small style="color: #666;">ID: ${resident.id_number} | ${resident.gender || 'N/A'}</small>
+            `;
+            item.addEventListener('click', () => selectResident(resident));
+            item.addEventListener('mouseenter', () => item.style.backgroundColor = '#f0f0f0');
+            item.addEventListener('mouseleave', () => item.style.backgroundColor = 'transparent');
+            container.appendChild(item);
+        });
+        
+        container.style.display = 'block';
+    }
+    
+    function selectResident(resident) {
+        document.getElementById('appIdNumber').value = resident.id_number;
+        document.getElementById('appFullName').value = resident.full_name;
+        document.getElementById('appGender').value = resident.gender || '';
+        document.getElementById('appAddress').value = resident.address || '';
+        document.getElementById('residentSearch').value = resident.full_name;
+        document.getElementById('searchResults').style.display = 'none';
+    }
+    
+    function resetApplicationForm() {
+        document.getElementById('addApplicationForm').reset();
+        document.getElementById('appIdNumber').value = '';
+        document.getElementById('appFullName').value = '';
+        document.getElementById('appGender').value = '';
+        document.getElementById('appAddress').value = '';
+        document.getElementById('residentSearch').value = '';
+        document.getElementById('searchResults').style.display = 'none';
+    }
+    
+    async function handleAddApplication(event) {
+        event.preventDefault();
+        
+        const idNumber = document.getElementById('appIdNumber').value;
+        const fullName = document.getElementById('appFullName').value;
+        
+        if (!idNumber || !fullName) {
+            showAlert('Please select a resident first', 'warning');
+            return;
+        }
+        
+        const formData = {
+            id_number: idNumber,
+            full_name: fullName,
+            address: document.getElementById('appAddress').value,
+            gender: document.getElementById('appGender').value,
+            status: 'SUBMITTED'  // Always SUBMITTED when creating new application
+        };
+        
+        try {
+            const response = await fetch('/api/admin/applications', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${adminToken}`
+                },
+                body: JSON.stringify(formData)
+            });
+            
+            if (response.ok) {
+                showAlert('Application added successfully!', 'success');
+                resetApplicationForm();
+                loadApplications();
+            } else {
+                const error = await response.json();
+                showAlert('Failed to add application: ' + error.error, 'danger');
+            }
+        } catch (error) {
+            showAlert('Add application failed: ' + error.message, 'danger');
+        }
+    }
+    
+    async function deleteApplication(appId) {
+        if (!confirm(`Delete application #${appId}? This action cannot be undone.`)) return;
+        
+        try {
+            const response = await fetch(`/api/admin/applications/${appId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${adminToken}` }
+            });
+            
+            if (response.ok) {
+                showAlert(`Application #${appId} deleted successfully`, 'success');
+                loadApplications();
+            } else {
+                showAlert('Failed to delete application', 'danger');
+            }
+        } catch (error) {
+            showAlert('Delete failed: ' + error.message, 'danger');
+        }
+    }
+    
+    function logoutAdmin() {
+        if (confirm('Logout from admin panel?')) {
+            localStorage.removeItem('adminToken');
+            adminToken = null;
+            location.reload();
+        }
+    }
+    
+    function showAlert(message, type) {
+        const alertDiv = document.getElementById('alertMessage');
+        const alertText = document.getElementById('alertText');
+        
+        alertText.textContent = message;
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        
+        setTimeout(() => {
+            alertDiv.classList.add('alert-hidden');
+        }, 5000);
+    }
+</script>
+{% endblock %}

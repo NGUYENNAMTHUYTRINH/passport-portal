@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Passport Portal{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="hero-bg-shape shape-1"></div>
+    <div class="hero-bg-shape shape-2"></div>
+
+    <div class="container">
+        <div class="row align-items-center min-vh-70">
+            <!-- Left Side - Main Info -->
+            <div class="col-lg-7 animate-fade-in">
+                <span class="badge bg-light text-primary mb-3 px-3 py-2 rounded-pill fw-bold border">
+                    <i class="bi bi-stars me-1"></i> New & Improved System
+                </span>
+                <h1 class="display-3 fw-bold mb-4 lh-sm">
+                    Passport Services <br>
+                    <span class="text-primary">Reimagined</span>
+                </h1>
+                <p class="lead text-muted mb-5 pe-lg-5">
+                    Experience the future of identity documentation. Apply, track, and manage your passport application
+                    with our secure and streamlined digital platform.
+                </p>
+                <div class="d-flex flex-column flex-sm-row gap-3">
+                    <a href="{{ url_for('register_passport') }}" class="btn btn-primary btn-lg px-5 py-3 shadow-lg">
+                        Start Application <i class="bi bi-arrow-right ms-2"></i>
+                    </a>
+                    <a href="{{ url_for('applicant_status') }}" class="btn btn-outline-primary btn-lg px-5 py-3">
+                        Check Status
+                    </a>
+                </div>
+            </div>
+
+            <!-- Right Side - Feature Cards -->
+            <div class="col-lg-5 mt-5 mt-lg-0 animate-fade-in delay-200">
+                <div class="row g-4">
+                    <div class="col-6">
+                        <div class="glass-card p-4 text-center h-100">
+                            <div class="mb-3 text-primary">
+                                <i class="bi bi-lightning-charge-fill fs-1"></i>
+                            </div>
+                            <h5 class="fw-bold">Fast Track</h5>
+                            <p class="small text-muted mb-0">Expedited processing for urgent needs</p>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="glass-card p-4 text-center h-100" style="transform: translateY(20px);">
+                            <div class="mb-3 text-success">
+                                <i class="bi bi-shield-check-fill fs-1"></i>
+                            </div>
+                            <h5 class="fw-bold">Secure</h5>
+                            <p class="small text-muted mb-0">Bank-grade data encryption</p>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="glass-card p-4 text-center h-100">
+                            <div class="mb-3 text-info">
+                                <i class="bi bi-globe-americas fs-1"></i>
+                            </div>
+                            <h5 class="fw-bold">Global</h5>
+                            <p class="small text-muted mb-0">Recognized worldwide</p>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="glass-card p-4 text-center h-100" style="transform: translateY(20px);">
+                            <div class="mb-3 text-warning">
+                                <i class="bi bi-headset fs-1"></i>
+                            </div>
+                            <h5 class="fw-bold">Support</h5>
+                            <p class="small text-muted mb-0">24/7 dedicated assistance</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="container py-5">
+    <div class="row justify-content-center mb-5">
+        <div class="col-lg-6 text-center">
+            <h2 class="fw-bold mb-3">Why Choose Us?</h2>
+            <p class="text-muted">We've optimized every step of the process to ensure a seamless experience.</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-4 animate-fade-in delay-100">
+            <div class="glass-panel p-4 h-100 border-0 bg-white shadow-sm">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-primary bg-opacity-10 p-3 rounded-circle me-3">
+                        <i class="bi bi-laptop text-primary fs-4"></i>
+                    </div>
+                    <h5 class="fw-bold mb-0">100% Digital</h5>
+                </div>
+                <p class="text-muted">No more paper forms. Complete your entire application from the comfort of your
+                    home.</p>
+            </div>
+        </div>
+        <div class="col-md-4 animate-fade-in delay-200">
+            <div class="glass-panel p-4 h-100 border-0 bg-white shadow-sm">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-success bg-opacity-10 p-3 rounded-circle me-3">
+                        <i class="bi bi-bell text-success fs-4"></i>
+                    </div>
+                    <h5 class="fw-bold mb-0">Instant Updates</h5>
+                </div>
+                <p class="text-muted">Receive real-time notifications via SMS and email at every stage of the process.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-4 animate-fade-in delay-300">
+            <div class="glass-panel p-4 h-100 border-0 bg-white shadow-sm">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-warning bg-opacity-10 p-3 rounded-circle me-3">
+                        <i class="bi bi-truck text-warning fs-4"></i>
+                    </div>
+                    <h5 class="fw-bold mb-0">Home Delivery</h5>
+                </div>
+                <p class="text-muted">Secure delivery of your passport directly to your doorstep with tracking.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

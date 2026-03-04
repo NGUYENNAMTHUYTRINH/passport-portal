@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Application - Passport Portal{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="mb-4">
+        <a href="/xt/dashboard" class="btn btn-outline-secondary mb-3">
+            <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+        </a>
+        <h2>
+            <i class="bi bi-clipboard-check me-2"></i>Verification Detail
+        </h2>
+        <p class="text-muted">
+            <span class="badge bg-primary">XT</span> Verify application against resident database
+        </p>
+    </div>
+
+    <div id="applicationContent">
+        <div class="text-center py-5">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+    // Check authentication
+    const user = getCurrentUser();
+    if (!user || user.role !== 'XT') {
+        window.location.href = '/login';
+    }
+
+    // Get app_id from URL
+    const pathParts = window.location.pathname.split('/');
+    const appId = parseInt(pathParts[pathParts.length - 1]);
+
+    // Helper function to check if data matches
+    function checkMatch(appValue, residentValue) {
+        if (!appValue || !residentValue) return true; // Can't compare
+        return appValue.toLowerCase().trim() === residentValue.toLowerCase().trim();
+    }
+
+    // Helper function to get highlight class
+    function getMismatchClass(appValue, residentValue) {
+        if (!checkMatch(appValue, residentValue)) {
+            return 'text-danger border-danger bg-danger bg-opacity-10';
+        }
+        return 'text-success';
+    }
+
+    // Load application details
+    async function loadApplication() {
+        try {
+            const app = await getApplication(appId);
+
+            // Check for mismatches if resident data exists
+            const mismatches = [];
+            if (app.resident_data) {
+                if (!checkMatch(app.full_name, app.resident_data.full_name)) mismatches.push('Full Name');
+                if (!checkMatch(app.address, app.resident_data.address)) mismatches.push('Address');
+                if (!checkMatch(app.gender, app.resident_data.gender)) mismatches.push('Gender');
+            }
+
+            const hasMismatches = mismatches.length > 0;
+
+            const html = `
+        <div class="row">
+            <!-- Application Data -->
+            <div class="col-lg-6 mb-4">
+                <div class="card shadow-custom border-0 mb-4">
+                    <div class="card-header bg-primary text-white py-3">
+                        <h5 class="mb-0"><i class="bi bi-file-text me-2"></i>Application Form Data</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="text-muted small">Application ID</label>
+                            <p class="mb-0"><strong>#${app.app_id}</strong></p>
+                        </div>
+                        <div class="mb-3 p-2 rounded ${app.resident_data ? getMismatchClass(app.full_name, app.resident_data.full_name) : ''}">
+                            <label class="text-muted small">Full Name</label>
+                            <p class="mb-0 fw-medium">${app.full_name}</p>
+                        </div>
+                        <div class="mb-3 p-2 rounded ${app.resident_data ? getMismatchClass(app.gender, app.resident_data.gender) : ''}">
+                            <label class="text-muted small">Gender</label>
+                            <p class="mb-0">${app.gender}</p>
+                        </div>
+                        <div class="mb-3 p-2 rounded ${app.resident_data ? getMismatchClass(app.address, app.resident_data.address) : ''}">
+                            <label class="text-muted small">Address</label>
+                            <p class="mb-0">${app.address}</p>
+                        </div>
+                        <div class="mb-3">
+                            <label class="text-muted small">ID Number</label>
+                            <p class="mb-0"><code>${app.id_number}</code></p>
+                        </div>
+                        <div class="mb-3">
+                            <label class="text-muted small">Phone</label>
+                            <p class="mb-0">${app.phone}</p>
+                        </div>
+                        <div class="mb-3">
+                            <label class="text-muted small">Email</label>
+                            <p class="mb-0">${app.email}</p>
+                        </div>
+                        <div class="mb-0">
+                            <label class="text-muted small">Submitted</label>
+                            <p class="mb-0">${formatDate(app.submitted_at)}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resident Data -->
+            <div class="col-lg-6 mb-4">
+                <div class="card shadow-custom border-0 mb-4">
+                    <div class="card-header bg-info text-white py-3">
+                        <h5 class="mb-0"><i class="bi bi-database me-2"></i>Resident Database</h5>
+                    </div>
+                    <div class="card-body">
+                        ${app.resident_data ? `
+                            ${hasMismatches ? `
+                                <div class="alert alert-warning">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>
+                                    <strong>Mismatches detected:</strong> ${mismatches.join(', ')}
+                                </div>
+                            ` : `
+                                <div class="alert alert-success">
+                                    <i class="bi bi-check-circle me-2"></i>All data matches resident records
+                                </div>
+                            `}
+                            <div class="mb-3">
+                                <label class="text-muted small">ID Number</label>
+                                <p class="mb-0"><code>${app.resident_data.id_number}</code></p>
+                            </div>
+                            <div class="mb-3 p-2 rounded ${getMismatchClass(app.full_name, app.resident_data.full_name)}">
+                                <label class="text-muted small">Full Name</label>
+                                <p class="mb-0 fw-medium">${app.resident_data.full_name}</p>
+                            </div>
+                            <div class="mb-3 p-2 rounded ${getMismatchClass(app.address, app.resident_data.address)}">
+                                <label class="text-muted small">Address</label>
+                                <p class="mb-0">${app.resident_data.address}</p>
+                            </div>
+                            <div class="mb-0 p-2 rounded ${getMismatchClass(app.gender, app.resident_data.gender)}">
+                                <label class="text-muted small">Gender</label>
+                                <p class="mb-0">${app.resident_data.gender}</p>
+                            </div>
+                        ` : `
+                            <div class="alert alert-warning">
+                                <i class="bi bi-exclamation-triangle me-2"></i>No resident data found
+                            </div>
+                        `}
+                    </div>
+                </div>
+
+                <!-- Verification Actions -->
+                <div class="card shadow-custom border-0">
+                    <div class="card-header bg-light py-3">
+                        <h5 class="mb-0"><i class="bi bi-gear me-2"></i>Verification Actions</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-info mb-3">
+                            <i class="bi bi-info-circle me-2"></i>
+                            After verification, this application will be forwarded to <strong>XD (Approval Department)</strong> for final decision.
+                        </div>
+                        <div class="mb-3">
+                            <label for="comments" class="form-label small fw-bold">Verification Notes</label>
+                            <textarea class="form-control" id="comments" rows="3" 
+                                placeholder="Enter any notes or observations about the verification..."></textarea>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button onclick="showConfirmDialog()" class="btn btn-success btn-lg" ${hasMismatches ? '' : ''}>
+                                <i class="bi bi-check-circle me-2"></i>Mark as Verified
+                            </button>
+                        </div>
+                        ${hasMismatches ? `
+                            <div class="mt-2 text-muted small">
+                                <i class="bi bi-info-circle me-1"></i>
+                                Mismatches found but you can still verify if data is correct. Add notes explaining discrepancies.
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confirm Modal -->
+        <div class="modal fade" id="confirmModal" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title"><i class="bi bi-check-circle me-2"></i>Confirm Verification</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>Are you sure you want to verify application <strong>#${app.app_id}</strong>?</p>
+                        <p class="text-muted mb-0">This action will forward the application to XD for approval.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button onclick="handleVerify()" class="btn btn-success">
+                            <i class="bi bi-check-circle me-1"></i>Confirm Verification
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        `;
+
+            document.getElementById('applicationContent').innerHTML = html;
+        } catch (error) {
+            console.error('Error loading application:', error);
+            document.getElementById('applicationContent').innerHTML = `
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle me-2"></i>
+                <strong>Error loading application:</strong> ${error.message}
+                <p class="mt-2 mb-0 small">Check browser console for more details. Make sure the application exists and you have permission to view it.</p>
+            </div>
+        `;
+        }
+    }
+
+    function showConfirmDialog() {
+        const modal = new bootstrap.Modal(document.getElementById('confirmModal'));
+        modal.show();
+    }
+
+    async function handleVerify() {
+        const comments = document.getElementById('comments').value;
+        const modal = bootstrap.Modal.getInstance(document.getElementById('confirmModal'));
+
+        try {
+            await verifyApplication(appId, comments);
+            modal.hide();
+
+            // Show success and redirect
+            document.getElementById('applicationContent').innerHTML = `
+                <div class="text-center py-5">
+                    <div class="bg-success bg-opacity-10 rounded-circle d-inline-flex p-4 mb-3">
+                        <i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i>
+                    </div>
+                    <h4 class="text-success">Application Verified Successfully!</h4>
+                    <p class="text-muted">Redirecting to dashboard...</p>
+                </div>
+            `;
+
+            setTimeout(() => {
+                window.location.href = '/xt/dashboard';
+            }, 1500);
+        } catch (error) {
+            modal.hide();
+            showError(error.message || 'Failed to verify application');
+        }
+    }
+
+    loadApplication();
+</script>
+{% endblock %}

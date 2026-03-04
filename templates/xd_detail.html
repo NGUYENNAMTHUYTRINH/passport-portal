@@ -1,0 +1,464 @@
+{% extends "base.html" %}
+
+{% block title %}Approval Detail - Passport Portal{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="mb-4">
+        <a href="/xd/dashboard" class="btn btn-outline-secondary mb-3">
+            <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+        </a>
+        <h2>
+            <i class="bi bi-check2-square me-2"></i>Approval Detail
+        </h2>
+        <p class="text-muted">
+            <span class="badge bg-success">XD</span> Review verified application and make approval decision
+        </p>
+    </div>
+
+    <div id="applicationContent">
+        <div class="text-center py-5">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+    // Check authentication
+    const user = getCurrentUser();
+    if (!user || user.role !== 'XD') {
+        window.location.href = '/login';
+    }
+
+    // Get app_id from URL
+    const pathParts = window.location.pathname.split('/');
+    const appId = parseInt(pathParts[pathParts.length - 1]);
+
+    // Load application details
+    async function loadApplication() {
+        try {
+            const app = await getApplication(appId);
+
+            // Check if application is in correct status
+            const canProcess = app.status === 'VERIFIED';
+            const isProcessed = app.status === 'APPROVED' || app.status === 'REJECTED';
+
+            const html = `
+        <div class="row">
+            <!-- Application Data -->
+            <div class="col-lg-7 mb-4">
+                <div class="card shadow-custom border-0 mb-4">
+                    <div class="card-header bg-success text-white py-3">
+                        <h5 class="mb-0"><i class="bi bi-file-text me-2"></i>Application Form Data</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="text-muted small">Application ID</label>
+                                <p class="mb-0"><strong>#${app.app_id}</strong></p>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="text-muted small">Current Status</label>
+                                <p class="mb-0">
+                                    ${getStatusBadge(app.status)}
+                                </p>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="mb-3">
+                            <label class="text-muted small">Full Name</label>
+                            <p class="mb-0 fw-medium fs-5">${app.full_name}</p>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="text-muted small">Gender</label>
+                                <p class="mb-0">${app.gender}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="text-muted small">ID Number</label>
+                                <p class="mb-0"><code class="bg-light px-2 py-1 rounded">${app.id_number}</code></p>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="text-muted small">Address</label>
+                            <p class="mb-0">${app.address}</p>
+                        </div>
+                        <hr>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="text-muted small">Phone</label>
+                                <p class="mb-0"><i class="bi bi-telephone me-1"></i>${app.phone}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="text-muted small">Email</label>
+                                <p class="mb-0"><i class="bi bi-envelope me-1"></i>${app.email}</p>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="text-muted small">Submitted Date</label>
+                                <p class="mb-0"><i class="bi bi-calendar3 me-1"></i>${formatDate(app.submitted_at)}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="text-muted small">Verified Date</label>
+                                <p class="mb-0"><i class="bi bi-check-circle me-1 text-info"></i>${formatDate(app.verified_at)}</p>
+                            </div>
+                        </div>
+                        ${app.rejection_reason ? `
+                        <hr>
+                        <div class="alert alert-danger mb-0">
+                            <label class="text-muted small d-block mb-1"><i class="bi bi-x-circle me-1"></i>Rejection Reason</label>
+                            <p class="mb-0 fw-medium">${app.rejection_reason}</p>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <!-- Verification Notes from XT -->
+                ${app.verification_notes ? `
+                <div class="card shadow-custom border-0 mb-4">
+                    <div class="card-header bg-info text-white py-3">
+                        <h5 class="mb-0"><i class="bi bi-chat-left-text me-2"></i>Verification Notes from XT Department</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <small class="text-muted">
+                                <i class="bi bi-calendar-check me-1"></i>Verified on: ${formatDate(app.verified_at)}
+                            </small>
+                        </div>
+                        <div class="alert alert-light border mb-0">
+                            <i class="bi bi-quote me-2 text-info"></i>
+                            <em>${app.verification_notes}</em>
+                        </div>
+                        <div class="mt-3 small text-muted">
+                            <i class="bi bi-info-circle me-1"></i>
+                            <strong>Note:</strong> These are observations from XT Department after comparing the application data 
+                            with the official Resident Database. Consider these notes when making your decision.
+                        </div>
+                    </div>
+                </div>
+                ` : ''}
+
+                <!-- Note about XD access -->
+                <div class="alert alert-warning">
+                    <i class="bi bi-shield-exclamation me-2"></i>
+                    <strong>Security Note:</strong> XD Officers do NOT have access to resident database information (CONFIDENTIAL data). 
+                    Decisions are based on verified application data only.
+                </div>
+            </div>
+
+            <!-- Approval Actions -->
+            <div class="col-lg-5 mb-4">
+                ${canProcess ? `
+                <div class="card shadow-custom border-0 mb-4">
+                    <div class="card-header bg-light py-3">
+                        <h5 class="mb-0"><i class="bi bi-clipboard-check me-2"></i>Approval Decision</h5>
+                    </div>
+                    <div class="card-body">
+                        ${app.verification_notes ? `
+                        <div class="alert alert-info mb-4">
+                            <i class="bi bi-lightbulb me-2"></i>
+                            <strong>XT Verification Summary:</strong> Please review the verification notes above. 
+                            The XT officer has compared this application with the Resident Database.
+                        </div>
+                        ` : `
+                        <p class="text-muted small mb-4">
+                            This application has been <strong class="text-info">VERIFIED</strong> by XT Department 
+                            with no special notes.
+                        </p>
+                        `}
+
+                        <div class="d-grid gap-3">
+                            <button onclick="showApproveModal()" class="btn btn-success btn-lg py-3">
+                                <i class="bi bi-check-circle-fill me-2"></i>Approve Application
+                            </button>
+                            <button onclick="showRejectModal()" class="btn btn-outline-danger btn-lg py-3">
+                                <i class="bi bi-x-circle-fill me-2"></i>Reject Application
+                            </button>
+                        </div>
+
+                        <hr>
+
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle me-2"></i>
+                            <strong>Next Steps:</strong>
+                            <ul class="mb-0 mt-2">
+                                <li><strong>Approve</strong>: Application goes to LT for passport issuance</li>
+                                <li><strong>Reject</strong>: Applicant will be notified with reason</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                ` : isProcessed ? `
+                <div class="card shadow-custom border-0 mb-4">
+                    <div class="card-header ${app.status === 'APPROVED' ? 'bg-success' : 'bg-danger'} text-white py-3">
+                        <h5 class="mb-0">
+                            <i class="bi bi-${app.status === 'APPROVED' ? 'check-circle' : 'x-circle'}-fill me-2"></i>
+                            Decision Made
+                        </h5>
+                    </div>
+                    <div class="card-body text-center py-4">
+                        <div class="${app.status === 'APPROVED' ? 'bg-success' : 'bg-danger'} bg-opacity-10 rounded-circle d-inline-flex p-4 mb-3">
+                            <i class="bi bi-${app.status === 'APPROVED' ? 'check-circle' : 'x-circle'} ${app.status === 'APPROVED' ? 'text-success' : 'text-danger'}" style="font-size: 3rem;"></i>
+                        </div>
+                        <h4 class="${app.status === 'APPROVED' ? 'text-success' : 'text-danger'}">${app.status}</h4>
+                        <p class="text-muted mb-0">
+                            Decision made on ${formatDate(app.approved_at)}
+                        </p>
+                        ${app.rejection_reason ? `
+                        <div class="alert alert-danger mt-3 text-start">
+                            <label class="small text-muted"><i class="bi bi-chat-left-text me-1"></i>Rejection Reason:</label>
+                            <p class="mb-0 mt-1">${app.rejection_reason}</p>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+                ` : `
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    This application is not ready for approval. Current status: <strong>${app.status}</strong>
+                </div>
+                `}
+
+                <!-- Workflow Progress -->
+                <div class="card shadow-custom border-0">
+                    <div class="card-header bg-light py-3">
+                        <h5 class="mb-0"><i class="bi bi-diagram-3 me-2"></i>Workflow Progress</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="workflow-steps">
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    <i class="bi bi-check"></i>
+                                </div>
+                                <div class="ms-3">
+                                    <strong>Submitted</strong>
+                                    <small class="text-muted d-block">${formatDate(app.submitted_at)}</small>
+                                </div>
+                            </div>
+                            <div class="border-start ms-3 ps-4 pb-3" style="border-color: #28a745 !important;"></div>
+                            
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="bg-info text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    <i class="bi bi-check"></i>
+                                </div>
+                                <div class="ms-3">
+                                    <strong>Verified by XT</strong>
+                                    <small class="text-muted d-block">${formatDate(app.verified_at)}</small>
+                                </div>
+                            </div>
+                            <div class="border-start ms-3 ps-4 pb-3" style="border-color: ${isProcessed ? (app.status === 'APPROVED' ? '#28a745' : '#dc3545') : '#dee2e6'} !important;"></div>
+                            
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="${isProcessed ? (app.status === 'APPROVED' ? 'bg-success' : 'bg-danger') : 'bg-secondary'} text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    ${isProcessed ? `<i class="bi bi-${app.status === 'APPROVED' ? 'check' : 'x'}"></i>` : '<span class="fw-bold">3</span>'}
+                                </div>
+                                <div class="ms-3">
+                                    <strong>${isProcessed ? (app.status === 'APPROVED' ? 'Approved' : 'Rejected') : 'Pending Approval'}</strong>
+                                    <small class="text-muted d-block">${isProcessed ? formatDate(app.approved_at) : 'Awaiting XD decision'}</small>
+                                </div>
+                            </div>
+                            ${app.status === 'APPROVED' ? `
+                            <div class="border-start ms-3 ps-4 pb-3" style="border-color: #dee2e6 !important;"></div>
+                            <div class="d-flex align-items-center">
+                                <div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    <span class="fw-bold">4</span>
+                                </div>
+                                <div class="ms-3">
+                                    <strong>Issuance by LT</strong>
+                                    <small class="text-muted d-block">Pending</small>
+                                </div>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Approve Modal -->
+        <div class="modal fade" id="approveModal" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title"><i class="bi bi-check-circle me-2"></i>Confirm Approval</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>Are you sure you want to <strong class="text-success">APPROVE</strong> application <strong>#${app.app_id}</strong>?</p>
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle me-2"></i>
+                            This application will be forwarded to <strong>LT (Storage Department)</strong> for passport issuance.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button onclick="handleApprove()" class="btn btn-success">
+                            <i class="bi bi-check-circle me-1"></i>Confirm Approval
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reject Modal -->
+        <div class="modal fade" id="rejectModal" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title"><i class="bi bi-x-circle me-2"></i>Reject Application</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>You are about to <strong class="text-danger">REJECT</strong> application <strong>#${app.app_id}</strong> for <strong>${app.full_name}</strong>.</p>
+                        
+                        <div class="mb-3">
+                            <label for="rejectionReason" class="form-label fw-bold">
+                                <i class="bi bi-chat-left-text me-1"></i>Rejection Reason <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control" id="rejectionReason" rows="4" 
+                                placeholder="Please provide a detailed reason for rejection. This will be recorded in the application record and visible to LT and GS departments."
+                                required></textarea>
+                            <div class="form-text">
+                                <i class="bi bi-info-circle me-1"></i>
+                                This reason will be permanently recorded and visible in audit logs.
+                            </div>
+                        </div>
+
+                        <div class="alert alert-warning mb-0">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            <strong>Warning:</strong> This action cannot be undone. The applicant will be notified of the rejection.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button onclick="handleReject()" class="btn btn-danger">
+                            <i class="bi bi-x-circle me-1"></i>Confirm Rejection
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        `;
+
+            document.getElementById('applicationContent').innerHTML = html;
+        } catch (error) {
+            console.error('Error loading application:', error);
+            document.getElementById('applicationContent').innerHTML = `
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle me-2"></i>
+                <strong>Error loading application:</strong> ${error.message}
+                <p class="mt-2 mb-0 small">Check browser console for more details.</p>
+            </div>
+        `;
+        }
+    }
+
+    function getStatusBadge(status) {
+        const badges = {
+            'SUBMITTED': '<span class="badge bg-warning text-dark px-3 py-2">SUBMITTED</span>',
+            'VERIFIED': '<span class="badge bg-info px-3 py-2">VERIFIED</span>',
+            'APPROVED': '<span class="badge bg-success px-3 py-2">APPROVED</span>',
+            'REJECTED': '<span class="badge bg-danger px-3 py-2">REJECTED</span>',
+            'ARCHIVED': '<span class="badge bg-secondary px-3 py-2">ARCHIVED</span>'
+        };
+        return badges[status] || `<span class="badge bg-secondary px-3 py-2">${status}</span>`;
+    }
+
+    function showApproveModal() {
+        const modal = new bootstrap.Modal(document.getElementById('approveModal'));
+        modal.show();
+    }
+
+    function showRejectModal() {
+        const modal = new bootstrap.Modal(document.getElementById('rejectModal'));
+        modal.show();
+    }
+
+    async function handleApprove() {
+        const modal = bootstrap.Modal.getInstance(document.getElementById('approveModal'));
+
+        try {
+            await approveApplication(appId);
+            modal.hide();
+
+            // Show success and redirect
+            document.getElementById('applicationContent').innerHTML = `
+                <div class="text-center py-5">
+                    <div class="bg-success bg-opacity-10 rounded-circle d-inline-flex p-4 mb-3">
+                        <i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i>
+                    </div>
+                    <h4 class="text-success">Application Approved Successfully!</h4>
+                    <p class="text-muted">The application has been forwarded to LT for passport issuance.</p>
+                    <p class="text-muted">Redirecting to dashboard...</p>
+                </div>
+            `;
+
+            setTimeout(() => {
+                window.location.href = '/xd/dashboard';
+            }, 2000);
+        } catch (error) {
+            modal.hide();
+            showError(error.message || 'Failed to approve application');
+        }
+    }
+
+    async function handleReject() {
+        const reason = document.getElementById('rejectionReason').value.trim();
+        
+        if (!reason) {
+            alert('Please provide a rejection reason.');
+            document.getElementById('rejectionReason').focus();
+            return;
+        }
+
+        const modal = bootstrap.Modal.getInstance(document.getElementById('rejectModal'));
+
+        try {
+            await rejectApplication(appId, reason);
+            modal.hide();
+
+            // Show success and redirect
+            document.getElementById('applicationContent').innerHTML = `
+                <div class="text-center py-5">
+                    <div class="bg-danger bg-opacity-10 rounded-circle d-inline-flex p-4 mb-3">
+                        <i class="bi bi-x-circle text-danger" style="font-size: 3rem;"></i>
+                    </div>
+                    <h4 class="text-danger">Application Rejected</h4>
+                    <p class="text-muted">The rejection has been recorded with your reason.</p>
+                    <div class="alert alert-light d-inline-block text-start mt-2">
+                        <small class="text-muted">Reason:</small>
+                        <p class="mb-0">${reason}</p>
+                    </div>
+                    <p class="text-muted mt-3">Redirecting to dashboard...</p>
+                </div>
+            `;
+
+            setTimeout(() => {
+                window.location.href = '/xd/dashboard';
+            }, 2500);
+        } catch (error) {
+            modal.hide();
+            showError(error.message || 'Failed to reject application');
+        }
+    }
+
+    function showError(message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-danger alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3';
+        alertDiv.style.zIndex = '9999';
+        alertDiv.innerHTML = `
+            <i class="bi bi-exclamation-triangle me-2"></i>${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.body.appendChild(alertDiv);
+        setTimeout(() => alertDiv.remove(), 5000);
+    }
+
+    loadApplication();
+</script>
+{% endblock %}

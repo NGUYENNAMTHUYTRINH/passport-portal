@@ -1,0 +1,47 @@
+# Auto convert line endings to LF for Unix files
+# This prevents "LF will be replaced by CRLF" warnings on Windows
+
+# Shell scripts - always use LF (Unix)
+*.sh text eol=lf
+*.bash text eol=lf
+
+# SQL scripts - always use LF (Unix)
+*.sql text eol=lf
+
+# Python files - always use LF
+*.py text eol=lf
+
+# Web assets - always use LF
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+
+# Markdown - always use LF
+*.md text eol=lf
+
+# Config files - always use LF
+.env text eol=lf
+.env.* text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+.gitignore text eol=lf
+
+# Documentation - always use LF
+*.txt text eol=lf
+*.rst text eol=lf
+
+# Binary files - no conversion
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.mov binary
+*.mp4 binary
+*.mp3 binary
+*.gz binary
+*.zip binary
+*.7z binary
+*.ttf binary
+*.otf binary

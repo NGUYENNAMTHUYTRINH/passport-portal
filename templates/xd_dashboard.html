@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Approval Dashboard - Passport Portal{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-5 animate-fade-in">
+        <div>
+            <h2 class="fw-bold text-primary">
+                <i class="bi bi-check2-square me-2"></i>Approval Dashboard
+            </h2>
+            <p class="text-muted mb-0">
+                Welcome back, <span class="badge bg-success rounded-pill">XD</span> <span id="username"
+                    class="fw-bold text-dark"></span>
+            </p>
+        </div>
+        <div>
+            <button onclick="logout()" class="btn btn-outline-danger btn-sm px-3">
+                <i class="bi bi-box-arrow-left me-2"></i>Logout
+            </button>
+        </div>
+    </div>
+
+    <!-- Applications Table -->
+    <div class="glass-panel p-0 overflow-hidden animate-fade-in delay-100">
+        <div class="p-4 border-bottom bg-white">
+            <h5 class="mb-0 fw-bold">
+                <i class="bi bi-list-ul me-2 text-primary"></i>Verified Applications
+            </h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="px-4 py-3 text-muted small text-uppercase">Application ID</th>
+                        <th class="py-3 text-muted small text-uppercase">Full Name</th>
+                        <th class="py-3 text-muted small text-uppercase">ID Number</th>
+                        <th class="py-3 text-muted small text-uppercase">Submitted Date</th>
+                        <th class="py-3 text-muted small text-uppercase">Status</th>
+                        <th class="text-center py-3 text-muted small text-uppercase">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="applicationsTable">
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">
+                            <div class="spinner-border text-primary mb-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mb-0">Loading applications...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+    const user = getCurrentUser();
+    if (!user || user.role !== 'XD') window.location.href = '/login';
+
+    document.getElementById('username').textContent = user.username;
+
+    async function loadApplications() {
+        try {
+            const data = await getApplications('VERIFIED');
+            const tbody = document.getElementById('applicationsTable');
+
+            if (data.applications.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
+                            No verified applications found
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.applications.map(app => `
+            <tr>
+                <td class="px-4 py-3"><strong>#${app.app_id}</strong></td>
+                <td class="py-3 fw-medium">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-success bg-opacity-10 p-2 rounded-circle me-2 text-success">
+                            <i class="bi bi-person-check-fill"></i>
+                        </div>
+                        ${app.full_name}
+                    </div>
+                </td>
+                <td class="py-3"><code class="bg-light px-2 py-1 rounded border">${app.id_number}</code></td>
+                <td class="py-3 text-muted"><i class="bi bi-calendar3 me-1"></i>${formatDate(app.submitted_at)}</td>
+                <td class="py-3"><span class="badge bg-info bg-opacity-10 text-info px-3 py-2 rounded-pill">${app.status}</span></td>
+                <td class="text-center py-3">
+                    <a href="/xd/application/${app.app_id}" class="btn btn-sm btn-primary px-3 rounded-pill shadow-sm">
+                        <i class="bi bi-eye me-1"></i> Review
+                    </a>
+                </td>
+            </tr>
+        `).join('');
+        } catch (error) {
+            document.getElementById('applicationsTable').innerHTML =
+                `<tr><td colspan="6" class="text-center py-4 text-danger">
+                    ${formatErrorMessage(error)}
+                </td></tr>`;
+        }
+    }
+
+    loadApplications();
+</script>
+{% endblock %}

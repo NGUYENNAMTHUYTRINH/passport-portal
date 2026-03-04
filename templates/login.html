@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Login - Passport Portal{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+        <div class="glass-panel p-5 animate-fade-in">
+            <div class="text-center mb-5">
+                <div class="bg-primary bg-opacity-10 p-3 rounded-circle d-inline-block mb-3 text-primary">
+                    <i class="bi bi-shield-lock-fill fs-1"></i>
+                </div>
+                <h2 class="fw-bold text-primary">Welcome Back</h2>
+                <p class="text-muted">Sign in to access your dashboard</p>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <!-- Error Alert -->
+                <div id="errorAlert" class="alert alert-danger alert-dismissible fade show d-none mb-4" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <span id="errorMessage"></span>
+                    <button type="button" class="btn-close" onclick="document.getElementById('errorAlert').classList.add('d-none')"></button>
+                </div>
+                
+                <div class="mb-4">
+                    <label for="username" class="form-label fw-bold text-muted small text-uppercase">Username</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0 text-primary"><i
+                                class="bi bi-person"></i></span>
+                        <input type="text" class="form-control form-control-lg border-start-0 bg-white shadow-sm"
+                            id="username" name="username" required placeholder="Enter your username"
+                            style="height: 50px;">
+                    </div>
+                </div>
+
+                <div class="mb-5">
+                    <label for="password" class="form-label fw-bold text-muted small text-uppercase">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0 text-primary"><i
+                                class="bi bi-key"></i></span>
+                        <input type="password" class="form-control form-control-lg border-start-0 bg-white shadow-sm"
+                            id="password" name="password" required placeholder="Enter your password"
+                            style="height: 50px;">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100 py-3 shadow-lg mb-3">
+                    Sign In <i class="bi bi-arrow-right ms-2"></i>
+                </button>
+            </form>
+
+            <div class="text-center mt-4">
+                <p class="text-muted small">
+                    Don't have an account? <a href="{{ url_for('register_passport') }}"
+                        class="text-decoration-none fw-bold">Apply for Passport</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+    async function handleLogin(event) {
+        event.preventDefault();
+
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const submitBtn = event.target.querySelector('button[type="submit"]');
+        const originalBtnText = submitBtn.innerHTML;
+
+        try {
+            // Show loading state
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Signing in...';
+
+            // Call login API
+            const user = await login(username, password);
+
+            // Redirect based on role
+            let redirectUrl = '/';
+            if (user.role === 'Applicant') {
+                redirectUrl = '/status';
+            } else if (user.role === 'XT') {
+                redirectUrl = '/xt/dashboard';
+            } else if (user.role === 'XD') {
+                redirectUrl = '/xd/dashboard';
+            } else if (user.role === 'LT') {
+                redirectUrl = '/lt/dashboard';
+            } else if (user.role === 'GS') {
+                redirectUrl = '/gs/dashboard';
+            }
+
+            window.location.href = redirectUrl;
+
+        } catch (error) {
+            // Show error in alert
+            const errorAlert = document.getElementById('errorAlert');
+            const errorMessage = document.getElementById('errorMessage');
+            
+            errorMessage.innerHTML = formatErrorMessage(error);
+            errorAlert.classList.remove('d-none');
+            
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnText;
+        }
+    }
+</script>
+{% endblock %}

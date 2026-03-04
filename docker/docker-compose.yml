@@ -1,0 +1,97 @@
+# ============================================
+# Passport Portal - Docker Compose
+# ============================================
+# FIRST TIME SETUP:
+#   docker compose up -d          # Auto-runs setup (2-3 mins)
+#   
+# RESTART (keeps data):
+#   docker compose restart        # Data persists in volume
+#   docker compose down           # Stop but keep volume
+#   docker compose up -d          # Start with existing data
+#
+# FRESH START (deletes all data):
+#   docker compose down -v        # WARNING: Deletes volume!
+#   docker compose up -d          # Runs setup again
+#
+# PRODUCTION: Use backup/restore instead of setup scripts
+# ============================================
+
+services:
+  oracle:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: passport_oracle
+    ports:
+      - "1522:1521"      # Different port to avoid local Oracle conflict
+      - "5501:5500"      # EM Express (optional)
+    environment:
+      - ORACLE_PWD=${ORACLE_PWD:-dangkhoa}
+      - LBACSYS_PWD=${LBACSYS_PWD:-Lbacsys123}
+      - PP_OLS_ADMIN_PWD=${PP_OLS_ADMIN_PWD:-PP_OLS_ADMIN}
+      - PP_VPD_ADMIN_PWD=${PP_VPD_ADMIN_PWD:-PP_VPD_ADMIN}
+      - PP_AUDIT_ADMIN_PWD=${PP_AUDIT_ADMIN_PWD:-PP_AUDIT_ADMIN}
+      - PP_AUDIT_VIEWER_PWD=${PP_AUDIT_VIEWER_PWD:-PP_AUDIT_VIEWER}
+      - PP_DV_OWNER_PWD=${PP_DV_OWNER_PWD:-PP_DV_OWNER}
+      - PP_DV_ADMIN_PWD=${PP_DV_ADMIN_PWD:-PP_DV_ADMIN}
+      - TZ=Asia/Ho_Chi_Minh
+    volumes:
+      # Data volume (persistent across restarts)
+      - passport_portal_data:/opt/oracle/oradata
+      # Mount setup scripts from host for development (auto-reload on changes)
+      - ./oracle-scripts/setup:/opt/oracle/scripts/setup
+      - ./oracle-scripts/startup:/opt/oracle/scripts/startup
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "echo 'SELECT 1 FROM DUAL;' | sqlplus -s sys/$${ORACLE_PWD}@localhost:1521/FREEPDB1 as sysdba | grep -q '1'"]
+      interval: 30s
+      timeout: 10s
+      retries: 15
+      start_period: 120s
+    # Note: Setup scripts auto-run on FIRST boot only (via Oracle init mechanism)
+    # Data persists in 'passport_portal_data' volume across restarts
+
+  flask:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.flask
+    container_name: passport_flask
+    ports:
+      - "5555:5555"
+    environment:
+      - DB_HOST=oracle
+      - DB_PORT=1521
+      - DB_SERVICE=FREEPDB1
+      - DB_USERNAME=PASSPORT_APP
+      - DB_PASSWORD=Pass1234
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-key-change-in-production}
+      - DATA_ENCRYPT_KEY=${DATA_ENCRYPT_KEY:-}
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+      - APP_HOST=0.0.0.0
+      - APP_PORT=5555
+      # Email Configuration (Gmail SMTP)
+      - SMTP_EMAIL=${SMTP_EMAIL:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_SERVER=${SMTP_SERVER:-smtp.gmail.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      # Timezone: Vietnam (UTC+7)
+      - TZ=Asia/Ho_Chi_Minh
+    depends_on:
+      oracle:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  passport_portal_data:
+    name: passport_portal_oracle_data
+    # This volume persists ALL database data including:
+    #   - Users (PP_OLS_ADMIN, PP_VPD_ADMIN, XT_USER, XD_USER, etc.)
+    #   - Schema (PASSPORT_APP tables)
+    #   - OLS/VPD policies
+    #   - Sample data
+    # 
+    # IMPORTANT: 
+    #   - 'docker compose down' → Volume KEPT (data safe)
+    #   - 'docker compose down -v' → Volume DELETED (must setup again)
+    #   - For production: backup this volume or use database export

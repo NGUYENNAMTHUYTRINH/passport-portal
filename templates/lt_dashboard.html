@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block title %}Issuance Dashboard - Passport Portal{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-5 animate-fade-in">
+        <div>
+            <h2 class="fw-bold text-primary">
+                <i class="bi bi-card-checklist me-2"></i>Issuance Dashboard
+            </h2>
+            <p class="text-muted mb-0">
+                Welcome back, <span class="badge bg-info rounded-pill">LT</span> <span id="username"
+                    class="fw-bold text-dark"></span>
+            </p>
+        </div>
+        <div>
+            <button onclick="logout()" class="btn btn-outline-danger btn-sm px-3">
+                <i class="bi bi-box-arrow-left me-2"></i>Logout
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-success bg-opacity-10 p-3 rounded-circle me-3">
+                        <i class="bi bi-check-circle-fill text-success fs-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="mb-0 fw-bold" id="approvedCount">-</h3>
+                        <small class="text-muted">Approved (Ready for Issuance)</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-danger bg-opacity-10 p-3 rounded-circle me-3">
+                        <i class="bi bi-x-circle-fill text-danger fs-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="mb-0 fw-bold" id="rejectedCount">-</h3>
+                        <small class="text-muted">Rejected by XD</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Filter Tabs -->
+    <ul class="nav nav-tabs mb-0" id="statusTabs">
+        <li class="nav-item">
+            <button class="nav-link active" data-status="APPROVED" onclick="filterByStatus('APPROVED', this)">
+                <i class="bi bi-check-circle me-1 text-success"></i>Approved
+                <span class="badge bg-success ms-1" id="tabApprovedCount">0</span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-status="REJECTED" onclick="filterByStatus('REJECTED', this)">
+                <i class="bi bi-x-circle me-1 text-danger"></i>Rejected
+                <span class="badge bg-danger ms-1" id="tabRejectedCount">0</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="glass-panel p-0 overflow-hidden animate-fade-in delay-100" style="border-top-left-radius: 0; border-top-right-radius: 0;">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="px-4 py-3 text-muted small text-uppercase">Application ID</th>
+                        <th class="py-3 text-muted small text-uppercase">Status</th>
+                        <th class="py-3 text-muted small text-uppercase">Decision Date</th>
+                        <th class="text-center py-3 text-muted small text-uppercase">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="applicationsTable">
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">
+                            <div class="spinner-border text-primary mb-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mb-0">Loading applications...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+    const user = getCurrentUser();
+    if (!user || user.role !== 'LT') window.location.href = '/login';
+
+    document.getElementById('username').textContent = user.username;
+
+    let currentStatus = 'APPROVED';
+    let allApplications = { APPROVED: [], REJECTED: [] };
+
+    async function loadAllApplications() {
+        try {
+            // Load only APPROVED and REJECTED (ARCHIVED is hidden from LT)
+            const [approved, rejected] = await Promise.all([
+                getApplications('APPROVED'),
+                getApplications('REJECTED')
+            ]);
+
+            allApplications.APPROVED = approved.applications || [];
+            allApplications.REJECTED = rejected.applications || [];
+
+            // Update counts (no more ARCHIVED)
+            document.getElementById('approvedCount').textContent = allApplications.APPROVED.length;
+            document.getElementById('rejectedCount').textContent = allApplications.REJECTED.length;
+            document.getElementById('tabApprovedCount').textContent = allApplications.APPROVED.length;
+            document.getElementById('tabRejectedCount').textContent = allApplications.REJECTED.length;
+
+            // Display current tab
+            displayApplications(currentStatus);
+        } catch (error) {
+            console.error('Error loading applications:', error);
+            document.getElementById('applicationsTable').innerHTML = `
+                <tr><td colspan="5" class="text-center py-4 text-danger">
+                    <i class="bi bi-exclamation-circle me-2"></i>Error: ${error.message}
+                </td></tr>`;
+        }
+    }
+
+    function filterByStatus(status, btn) {
+        currentStatus = status;
+        
+        // Update active tab
+        document.querySelectorAll('#statusTabs .nav-link').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        displayApplications(status);
+    }
+
+    function displayApplications(status) {
+        const tbody = document.getElementById('applicationsTable');
+        const apps = allApplications[status] || [];
+
+        if (apps.length === 0) {
+            const messages = {
+                'APPROVED': 'No approved applications waiting for issuance',
+                'REJECTED': 'No rejected applications'
+            };
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
+                        ${messages[status]}
+                    </td>
+                </tr>`;
+            return;
+        }
+
+        tbody.innerHTML = apps.map(app => {
+            const statusBadge = getStatusBadge(app.status);
+            
+            const actionButton = status === 'APPROVED' ? `
+                <button onclick="handleArchive(${app.app_id})" class="btn btn-sm btn-primary px-3 rounded-pill shadow-sm">
+                    <i class="bi bi-archive me-1"></i> Issue & Archive
+                </button>` : `
+                <div class="d-flex gap-2 justify-content-center">
+                    <a href="/lt/application/${app.app_id}" class="btn btn-sm btn-outline-danger px-3 rounded-pill">
+                        <i class="bi bi-eye me-1"></i> View
+                    </a>
+                    <button onclick="handleArchive(${app.app_id})" class="btn btn-sm btn-secondary px-3 rounded-pill">
+                        <i class="bi bi-archive me-1"></i> Archive
+                    </button>
+                </div>`;
+
+            return `
+            <tr>
+                <td class="px-4 py-3"><strong>#${app.app_id}</strong></td>
+                <td class="py-3">${statusBadge}</td>
+                <td class="py-3 text-muted"><i class="bi bi-calendar3 me-1"></i>${formatDate(app.approved_at || app.submitted_at)}</td>
+                <td class="text-center py-3">${actionButton}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function getStatusBadge(status) {
+        const badges = {
+            'APPROVED': '<span class="fw-bold text-success">APPROVED</span>',
+            'REJECTED': '<span class="fw-bold text-danger">REJECTED</span>'
+        };
+        return badges[status] || `<span class="fw-bold text-secondary">${status}</span>`;
+    }
+
+    function truncateText(text, maxLength) {
+        if (!text) return '';
+        return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+    }
+
+    async function handleArchive(appId) {
+        if (!confirm('Issue passport and archive this application?')) return;
+        try {
+            const result = await archiveApplication(appId);
+            await loadAllApplications();
+            
+            // Show success message with email status
+            if (result.email_sent) {
+                showSuccess(`✓ Application archived and email notification sent successfully!`);
+            } else {
+                showWarning(`Application archived, but email notification failed: ${result.email_message || 'Unknown error'}`);
+            }
+        } catch (error) {
+            showError(error.message);
+        }
+    }
+
+    function showSuccess(message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-success alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3';
+        alertDiv.style.zIndex = '9999';
+        alertDiv.innerHTML = `<i class="bi bi-check-circle me-2"></i>${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+        document.body.appendChild(alertDiv);
+        setTimeout(() => alertDiv.remove(), 5000);
+    }
+
+    function showWarning(message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-warning alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3';
+        alertDiv.style.zIndex = '9999';
+        alertDiv.innerHTML = `<i class="bi bi-exclamation-triangle me-2"></i>${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+        document.body.appendChild(alertDiv);
+        setTimeout(() => alertDiv.remove(), 7000);
+    }
+
+    function showError(message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-danger alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3';
+        alertDiv.style.zIndex = '9999';
+        alertDiv.innerHTML = `<i class="bi bi-exclamation-circle me-2"></i>${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+        document.body.appendChild(alertDiv);
+        setTimeout(() => alertDiv.remove(), 5000);
+    }
+
+    loadAllApplications();
+</script>
+{% endblock %}

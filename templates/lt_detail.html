@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block title %}Application Detail - Passport Portal{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="mb-4">
+        <a href="/lt/dashboard" class="btn btn-outline-secondary mb-3">
+            <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+        </a>
+        <h2>
+            <i class="bi bi-file-earmark-text me-2"></i>Application Detail
+        </h2>
+        <p class="text-muted">
+            <span class="badge bg-info">LT</span> View application decision details
+        </p>
+    </div>
+
+    <div id="applicationContent">
+        <div class="text-center py-5">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+    // Check authentication
+    const user = getCurrentUser();
+    if (!user || user.role !== 'LT') {
+        window.location.href = '/login';
+    }
+
+    // Get app_id from URL
+    const pathParts = window.location.pathname.split('/');
+    const appId = parseInt(pathParts[pathParts.length - 1]);
+
+    // Load application details
+    async function loadApplication() {
+        try {
+            const app = await getApplication(appId);
+
+            const isRejected = app.status === 'REJECTED';
+            const isApproved = app.status === 'APPROVED';
+            const isArchived = app.status === 'ARCHIVED';
+
+            const html = `
+        <div class="row">
+            <!-- Application Summary -->
+            <div class="col-lg-8 mb-4">
+                <div class="card shadow-custom border-0 mb-4">
+                    <div class="card-header ${isRejected ? 'bg-danger' : isApproved ? 'bg-success' : 'bg-secondary'} text-white py-3">
+                        <h5 class="mb-0">
+                            <i class="bi bi-${isRejected ? 'x-circle' : isApproved ? 'check-circle' : 'archive'} me-2"></i>
+                            Application #${app.app_id} - ${app.status}
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center py-4">
+                            <div class="${isRejected ? 'bg-danger' : isApproved ? 'bg-success' : 'bg-secondary'} bg-opacity-10 rounded-circle d-inline-flex p-4 mb-3">
+                                <i class="bi bi-${isRejected ? 'x-circle' : isApproved ? 'check-circle' : 'archive'} ${isRejected ? 'text-danger' : isApproved ? 'text-success' : 'text-secondary'}" style="font-size: 3rem;"></i>
+                            </div>
+                            <h4 class="${isRejected ? 'text-danger' : isApproved ? 'text-success' : 'text-secondary'}">${app.status}</h4>
+                            <p class="text-muted mb-0">
+                                Decision made on ${formatDate(app.approved_at)}
+                            </p>
+                        </div>
+
+                        ${isRejected ? `
+                        <div class="alert alert-danger mt-4">
+                            <h6 class="alert-heading mb-2">
+                                <i class="bi bi-x-circle me-2"></i>Application Rejected by XD
+                            </h6>
+                            <hr>
+                            <p class="mb-0">This application was not approved. For security and privacy reasons, rejection details are not visible to LT officers.</p>
+                        </div>
+                        ` : ''}
+
+                        ${isApproved ? `
+                        <div class="alert alert-success mt-4">
+                            <h6 class="alert-heading mb-2">
+                                <i class="bi bi-check-circle me-2"></i>Ready for Issuance
+                            </h6>
+                            <hr>
+                            <p class="mb-0">This application has been approved by XD. You can proceed with passport issuance and archiving.</p>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <!-- Security Note -->
+                <div class="alert alert-info">
+                    <i class="bi bi-shield-lock me-2"></i>
+                    <strong>Security Note:</strong> LT Officers do NOT have access to personal information (CONFIDENTIAL data). 
+                    Only workflow status and decision information is visible.
+                </div>
+            </div>
+
+            <!-- Workflow Timeline -->
+            <div class="col-lg-4 mb-4">
+                <div class="card shadow-custom border-0">
+                    <div class="card-header bg-light py-3">
+                        <h5 class="mb-0"><i class="bi bi-diagram-3 me-2"></i>Workflow Timeline</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="workflow-steps">
+                            <!-- Step 1: Submitted -->
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    <i class="bi bi-check"></i>
+                                </div>
+                                <div class="ms-3">
+                                    <strong>Submitted</strong>
+                                    <small class="text-muted d-block">${formatDate(app.submitted_at)}</small>
+                                </div>
+                            </div>
+                            <div class="border-start ms-3 ps-4 pb-3" style="border-color: #28a745 !important;"></div>
+                            
+                            <!-- Step 2: Verified -->
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="bg-info text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    <i class="bi bi-check"></i>
+                                </div>
+                                <div class="ms-3">
+                                    <strong>Verified by XT</strong>
+                                    <small class="text-muted d-block">${formatDate(app.verified_at)}</small>
+                                    ${app.verified_by_username ? `<small class="text-info">by ${app.verified_by_username}</small>` : ''}
+                                </div>
+                            </div>
+                            <div class="border-start ms-3 ps-4 pb-3" style="border-color: ${isRejected ? '#dc3545' : '#28a745'} !important;"></div>
+                            
+                            <!-- Step 3: Decision -->
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="${isRejected ? 'bg-danger' : 'bg-success'} text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    <i class="bi bi-${isRejected ? 'x' : 'check'}"></i>
+                                </div>
+                                <div class="ms-3">
+                                    <strong>${isRejected ? 'Rejected by XD' : 'Approved by XD'}</strong>
+                                    <small class="text-muted d-block">${formatDate(app.approved_at)}</small>
+                                </div>
+                            </div>
+                            
+                            ${!isRejected ? `
+                            <div class="border-start ms-3 ps-4 pb-3" style="border-color: ${isArchived ? '#6c757d' : '#dee2e6'} !important;"></div>
+                            
+                            <!-- Step 4: Archive -->
+                            <div class="d-flex align-items-center">
+                                <div class="${isArchived ? 'bg-secondary' : 'bg-light border'} ${isArchived ? 'text-white' : 'text-muted'} rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    ${isArchived ? '<i class="bi bi-check"></i>' : '<span class="fw-bold">4</span>'}
+                                </div>
+                                <div class="ms-3">
+                                    <strong>${isArchived ? 'Archived' : 'Pending Issuance'}</strong>
+                                    <small class="text-muted d-block">${isArchived ? 'Completed' : 'Awaiting LT action'}</small>
+                                </div>
+                            </div>
+                            ` : `
+                            <div class="border-start ms-3 ps-4 pb-3" style="border-color: #dc3545 !important;"></div>
+                            
+                            <!-- End: Rejected -->
+                            <div class="d-flex align-items-center">
+                                <div class="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    <i class="bi bi-slash-circle"></i>
+                                </div>
+                                <div class="ms-3">
+                                    <strong class="text-danger">Process Ended</strong>
+                                    <small class="text-muted d-block">Application rejected</small>
+                                </div>
+                            </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+
+                ${isApproved ? `
+                <!-- Action Card -->
+                <div class="card shadow-custom border-0 mt-4">
+                    <div class="card-header bg-success text-white py-3">
+                        <h5 class="mb-0"><i class="bi bi-card-checklist me-2"></i>Actions</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-3">Complete the passport issuance process:</p>
+                        <div class="d-grid">
+                            <button onclick="handleArchive()" class="btn btn-success btn-lg">
+                                <i class="bi bi-archive me-2"></i>Issue Passport & Archive
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                ` : ''}
+                
+                ${isRejected ? `
+                <!-- Action Card for Rejected -->
+                <div class="card shadow-custom border-0 mt-4">
+                    <div class="card-header bg-secondary text-white py-3">
+                        <h5 class="mb-0"><i class="bi bi-card-checklist me-2"></i>Actions</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-3">Archive this rejected application for record keeping:</p>
+                        <div class="d-grid">
+                            <button onclick="handleArchive()" class="btn btn-secondary btn-lg">
+                                <i class="bi bi-archive me-2"></i>Archive Application
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                ` : ''}
+            </div>
+        </div>
+        `;
+
+            document.getElementById('applicationContent').innerHTML = html;
+        } catch (error) {
+            console.error('Error loading application:', error);
+            document.getElementById('applicationContent').innerHTML = `
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle me-2"></i>
+                <strong>Error loading application:</strong> ${error.message}
+            </div>
+        `;
+        }
+    }
+
+    async function handleArchive() {
+        if (!confirm('Issue passport and archive this application?')) return;
+        
+        try {
+            await archiveApplication(appId);
+            
+            document.getElementById('applicationContent').innerHTML = `
+                <div class="text-center py-5">
+                    <div class="bg-success bg-opacity-10 rounded-circle d-inline-flex p-4 mb-3">
+                        <i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i>
+                    </div>
+                    <h4 class="text-success">Passport Issued & Archived!</h4>
+                    <p class="text-muted">Redirecting to dashboard...</p>
+                </div>
+            `;
+
+            setTimeout(() => {
+                window.location.href = '/lt/dashboard';
+            }, 2000);
+        } catch (error) {
+            showError(error.message || 'Failed to archive application');
+        }
+    }
+
+    function showError(message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-danger alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3';
+        alertDiv.style.zIndex = '9999';
+        alertDiv.innerHTML = `<i class="bi bi-exclamation-triangle me-2"></i>${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+        document.body.appendChild(alertDiv);
+        setTimeout(() => alertDiv.remove(), 5000);
+    }
+
+    loadApplication();
+</script>
+{% endblock %}

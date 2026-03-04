@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Apply for Passport - Passport Portal{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="glass-panel p-5 animate-fade-in">
+                <div class="text-center mb-5">
+                    <h2 class="fw-bold mb-3">Passport Application</h2>
+                    <p class="text-muted">Complete the form below to submit your application.</p>
+                </div>
+
+                <div class="alert alert-primary bg-primary bg-opacity-10 border-0 d-flex align-items-center mb-5"
+                    role="alert">
+                    <i class="bi bi-info-circle-fill text-primary me-3 fs-4"></i>
+                    <div>
+                        Please ensure all information matches your official identification documents.
+                    </div>
+                </div>
+
+                <form id="applicationForm">
+                    <!-- Personal Information -->
+                    <div class="mb-5">
+                        <h5 class="fw-bold text-primary mb-4 border-bottom pb-2">
+                            <i class="bi bi-person-lines-fill me-2"></i>Personal Information
+                        </h5>
+
+                        <div class="row g-4 mb-4">
+                            <div class="col-md-8">
+                                <label for="full_name" class="form-label fw-bold small text-uppercase text-muted">Full
+                                    Name</label>
+                                <input type="text" class="form-control form-control-lg bg-white border-0 shadow-sm"
+                                    id="full_name" name="full_name" placeholder="Enter your full legal name" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="gender"
+                                    class="form-label fw-bold small text-uppercase text-muted">Gender</label>
+                                <select class="form-select form-select-lg bg-white border-0 shadow-sm" id="gender"
+                                    name="gender" required>
+                                    <option value="" selected disabled>Select...</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="address" class="form-label fw-bold small text-uppercase text-muted">Permanent
+                                Address</label>
+                            <input type="text" class="form-control form-control-lg bg-white border-0 shadow-sm"
+                                id="address" name="address" placeholder="Enter your full residential address" required>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="id_number" class="form-label fw-bold small text-uppercase text-muted">ID
+                                Number</label>
+                            <input type="text" class="form-control form-control-lg bg-white border-0 shadow-sm"
+                                id="id_number" name="id_number" placeholder="12-digit National ID" 
+                                pattern="[0-9]{12}" minlength="12" maxlength="12"
+                                title="ID number must be exactly 12 digits" required>
+                        </div>
+                    </div>
+
+                    <!-- Contact Information -->
+                    <div class="mb-5">
+                        <h5 class="fw-bold text-primary mb-4 border-bottom pb-2">
+                            <i class="bi bi-envelope-paper-fill me-2"></i>Contact Information
+                        </h5>
+
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <label for="phone" class="form-label fw-bold small text-uppercase text-muted">Phone
+                                    Number</label>
+                                <input type="tel" class="form-control form-control-lg bg-white border-0 shadow-sm"
+                                    id="phone" name="phone" placeholder="+84 901 234 567" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="email" class="form-label fw-bold small text-uppercase text-muted">Email
+                                    Address</label>
+                                <input type="email" class="form-control form-control-lg bg-white border-0 shadow-sm"
+                                    id="email" name="email" placeholder="your.email@example.com" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Form Actions -->
+                    <div class="d-flex justify-content-between align-items-center mt-5 pt-3">
+                        <button type="reset" class="btn btn-link text-muted text-decoration-none">
+                            Reset Form
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-lg px-5 py-3 shadow-lg">
+                            Submit Application <i class="bi bi-send-fill ms-2"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+    document.getElementById('applicationForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        const formData = {
+            full_name: document.getElementById('full_name').value,
+            address: document.getElementById('address').value,
+            gender: document.getElementById('gender').value,
+            id_number: document.getElementById('id_number').value,
+            phone: document.getElementById('phone').value,
+            email: document.getElementById('email').value
+        };
+
+        try {
+            const result = await submitApplication(formData);
+
+            // Create a nice modal or alert instead of default alert
+            const successHtml = `
+                <div class="text-center">
+                    <div class="mb-4 text-success">
+                        <i class="bi bi-check-circle-fill" style="font-size: 4rem;"></i>
+                    </div>
+                    <h4 class="fw-bold mb-3">Application Submitted!</h4>
+                    <p class="text-muted mb-4">Your application has been successfully received.</p>
+                    <div class="bg-light p-3 rounded mb-4">
+                        <small class="text-uppercase text-muted fw-bold">Application ID</small>
+                        <div class="fs-3 fw-bold text-primary">${result.app_id}</div>
+                    </div>
+                    <p class="small text-muted">Please save this ID to track your status.</p>
+                    <a href="/" class="btn btn-primary w-100">Return Home</a>
+                </div>
+            `;
+
+            // Replace form with success message
+            document.querySelector('.glass-panel').innerHTML = successHtml;
+
+        } catch (error) {
+            showError(error.message || 'Failed to submit application');
+        }
+    });
+</script>
+{% endblock %}
